@@ -1,0 +1,63 @@
+trigger:
+- main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+- task: NodeTool@0
+  inputs:
+    versionSpec: '18.x'
+  displayName: 'Install Node.js'
+
+- script: npm install
+  displayName: 'Install dependencies'
+
+# ---------- JEST UNIT TESTS ----------
+- script: npm test
+  displayName: 'Run Jest unit tests'
+  continueOnError: true
+
+- task: PublishTestResults@2
+  displayName: 'Publish Jest Test Results'
+  inputs:
+    testResultsFormat: 'JUnit'
+    testResultsFiles: 'test-results/jest/junit.xml'
+    failTaskOnFailedTests: false
+
+- script: |
+    echo "Current directory:"
+    pwd
+    echo "Repo files:"
+    ls -R
+  displayName: 'Debug workspace'
+
+# ---------------- START APP ----------------
+- script: |
+    npm start &
+    npx wait-on http://localhost:3000
+  displayName: 'Start application'
+
+# ---------------- CYPRESS TESTS ----------------
+- script: npm run cypress:run
+  displayName: 'Run Cypress E2E tests'
+  continueOnError: true
+
+- task: PublishTestResults@2
+  displayName: 'Publish Cypress Test Results'
+  inputs:
+    testResultsFormat: 'JUnit'
+    testResultsFiles: 'test-results/cypress/junit-*.xml'
+    failTaskOnFailedTests: false
+
+- script: npm run send:cypress:results
+  displayName: 'Preview Cypress Results (No Teams)'
+  env:
+    PREVIEW_ONLY: 'true'
+
+#- script: npm run send:cypress:results
+#  displayName: 'Send Cypress Results to Teams'
+#  env:
+ #   TEAMS_WEBHOOK_URL: $(TEAMS_WEBHOOK_URL)
+#  condition: always()
+
